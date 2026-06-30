@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduRAG - 课程智能问答助手</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- 左侧栏 -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1>🎓 EduRAG</h1>
+                <p class="subtitle">课程智能问答助手</p>
+            </div>
+
+            <!-- 课程列表 -->
+            <div class="section">
+                <h3 class="section-title">📚 课程</h3>
+                <div id="course-list" class="course-list">
+                    <div class="loading-text">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="section">
+                <h3 class="section-title">⚙️ 操作</h3>
+                <button class="btn btn-primary" onclick="showUploadDialog()" title="上传 PDF 课件">
+                    📤 上传课件
+                </button>
+                <button class="btn btn-secondary" onclick="rebuildKB()" title="重新构建当前课程知识库">
+                    🔄 重建知识库
+                </button>
+                <button class="btn btn-accent" onclick="showQuizDialog()" title="生成自测题">
+                    📝 生成自测题
+                </button>
+            </div>
+
+            <!-- 状态信息 -->
+            <div class="section status-section">
+                <h3 class="section-title">📊 知识库状态</h3>
+                <div id="status-info" class="status-info">
+                    <span class="status-dot"></span> 等待加载...
+                </div>
+            </div>
+        </aside>
+
+        <!-- 右侧主区域 -->
+        <main class="main-area">
+            <!-- 顶部导航 -->
+            <header class="chat-header">
+                <div class="current-course">
+                    <span class="course-badge" id="current-course-badge">选择课程</span>
+                    <span class="course-status" id="current-course-status"></span>
+                </div>
+                <button class="btn-icon" onclick="toggleSidebar()" title="折叠侧栏">☰</button>
+            </header>
+
+            <!-- 聊天消息区 -->
+            <div class="chat-messages" id="chat-messages">
+                <div class="welcome-message">
+                    <div class="welcome-icon">🎯</div>
+                    <h2>欢迎使用 EduRAG</h2>
+                    <p>选择一个课程，然后向我提问任何关于课程内容的问题</p>
+                    <div class="example-queries" id="example-queries">
+                        <p class="example-hint">💡 试试这些问题：</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输入区 -->
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea
+                        id="query-input"
+                        placeholder="输入你的问题，按 Enter 发送..."
+                        rows="1"
+                        autofocus
+                    ></textarea>
+                    <button class="btn-send" id="btn-send" onclick="sendMessage()" title="发送">
+                        ➤
+                    </button>
+                </div>
+                <p class="input-hint">Enter 发送 | Shift+Enter 换行</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- 上传对话框 (Modal) -->
+    <div class="modal-overlay" id="upload-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>📤 上传课件</h2>
+                <button class="btn-close" onclick="closeModal('upload-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>目标课程</label>
+                    <select id="upload-course-select">
+                        <option value="">请选择课程</option>
+                    </select>
+                </div>
+                <div class="upload-dropzone" id="upload-dropzone">
+                    <p>📁 拖拽 PDF 文件到此处</p>
+                    <p class="hint">或点击下方按钮选择文件</p>
+                    <input type="file" id="file-input" accept=".pdf,.txt,.docx,.md" hidden
+                           onchange="handleFileSelect(event)">
+                    <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">
+                        选择文件
+                    </button>
+                </div>
+                <div id="upload-progress" class="upload-progress hidden">
+                    <div class="progress-bar"><div class="progress-fill"></div></div>
+                    <p class="progress-text"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 出题对话框 (Modal) -->
+    <div class="modal-overlay" id="quiz-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>📝 生成自测题</h2>
+                <button class="btn-close" onclick="closeModal('quiz-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>课程</label>
+                    <select id="quiz-course-select">
+                        <option value="">请选择课程</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>主题（可选，留空则随机出题）</label>
+                    <input type="text" id="quiz-topic" placeholder="例如：第三章 或 数据库完整性">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>题目数量</label>
+                        <input type="number" id="quiz-num" value="5" min="1" max="20">
+                    </div>
+                    <div class="form-group">
+                        <label>难度</label>
+                        <select id="quiz-difficulty">
+                            <option value="简单">简单</option>
+                            <option value="中等" selected>中等</option>
+                            <option value="困难">困难</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>题型</label>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" value="选择题" checked> 选择题</label>
+                        <label><input type="checkbox" value="判断题" checked> 判断题</label>
+                        <label><input type="checkbox" value="简答题" checked> 简答题</label>
+                    </div>
+                </div>
+                <button class="btn btn-accent btn-full" onclick="generateQuiz()">🎲 生成题目</button>
+                <div id="quiz-result" class="quiz-result hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

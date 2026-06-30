@@ -1,0 +1,38 @@
+# 虚拟环境（太大，每台电脑自己重建）
+venv/
+
+# AI 模型文件（太大，通过 download_models.py 下载）
+models/bge-small-zh-v1.5/
+models/BAAI/
+models/1_Pooling/
+
+# 向量数据库（本地数据，可重建）
+chroma_db/
+
+# 上传缓存
+uploads/
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# 环境变量（含 API Key）
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 实验报告 Word（每次重新生成）
+EduRAG实验报告_*.docx
