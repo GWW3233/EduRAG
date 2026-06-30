@@ -1,124 +1,153 @@
-# EduRAG — 课程智能问答与自测助手
+# EduRAG — Intelligent Course Q&A & Quiz Assistant
 
-> **方向三：个性化学习与知识管理Agent**  
-> 合肥工业大学 人工智能应用项目实训  
-> 顾雯雯 | 2023217515 | 智能科23-1班
+<div align="center">
 
----
+**A Retrieval-Augmented Generation (RAG) system for personalized learning and knowledge management**
 
-## 项目简介
+[![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-green.svg)](https://fastapi.tiangolo.com/)
+[![LangChain](https://img.shields.io/badge/LangChain-0.3-orange.svg)](https://www.langchain.com/)
+[![ChromaDB](https://img.shields.io/badge/ChromaDB-0.5-purple.svg)](https://www.trychroma.com/)
+[![BGE](https://img.shields.io/badge/Embedding-BGE--zh-red.svg)](https://huggingface.co/BAAI/bge-small-zh-v1.5)
+[![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
-EduRAG 是一个基于 **RAG（检索增强生成）** 技术的课程专属智能知识库系统。上传课件后，可以用自然语言提问课程内容，系统自动检索相关知识并生成准确回答，还能自动出题自测。
-
-**核心功能：**
-- 📚 多课程知识库管理（自动发现 `data/` 下的课程文件夹）
-- 🔍 智能语义检索（中文优化 BGE 嵌入模型 + 章节定位）
-- 💬 自然语言问答（基于课程内容，标注引用来源）
-- 📝 自测题生成（选择/判断/简答，支持难度分级）
-- 🌐 美观的 Web 交互界面
-- 📂 支持 PDF / PPTX / DOCX / TXT / Markdown 课件
+</div>
 
 ---
 
-## 快速开始
+## Overview
 
-### 1. 环境准备
-```bash
-# 创建虚拟环境
-python -m venv venv
+EduRAG is an end-to-end **RAG (Retrieval-Augmented Generation)** application that transforms static course materials into an interactive, queryable knowledge base. Built as part of the *AI Application Project Training* course at Hefei University of Technology, it demonstrates the complete pipeline from document ingestion to intelligent response generation.
 
-# 激活虚拟环境（Windows）
-venv\Scripts\activate
+### Core Capabilities
 
-# 安装依赖
-pip install -r requirements.txt
-```
-
-### 2. 下载中文嵌入模型
-```bash
-python download_models.py
-```
-> 如果 HuggingFace 无法访问，脚本会自动使用 ModelScope 镜像下载。
-
-### 3. 放入课件
-在 `data/` 下新建一个以课程名命名的文件夹（如 `data/机器学习/`），将 PDF、PPTX 等课件放进去。  
-**系统会自动识别该文件夹为一门新课程！**
-
-### 4. 启动
-```bash
-python run.py
-```
-浏览器自动打开 `http://127.0.0.1:8000`，开始使用！
+- 📚 **Multi-Course Knowledge Base** — Auto-discovers courses from the file system; one collection per course in ChromaDB ensures strict knowledge isolation
+- 🔍 **Semantic Retrieval Pipeline** — Dense vector search (BGE Chinese-optimized embeddings) + metadata filtering + keyword re-ranking
+- 💬 **Context-Grounded Q&A** — LLM responses are strictly grounded in retrieved document chunks with inline source citations
+- 📝 **Automated Quiz Generation** — Generates multiple-choice, true/false, and short-answer questions with configurable difficulty
+- 🌐 **Full-Stack Web Application** — FastAPI RESTful backend + vanilla HTML/CSS/JS frontend
+- 📂 **Multi-Format Document Support** — PDF, PPTX, DOCX, TXT, Markdown
 
 ---
 
-## 项目结构
+## Architecture
+
+```
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│   Document   │────▶│    Text      │────▶│  Embedding   │
+│   Loader     │     │   Splitter   │     │  (BGE-zh)    │
+│ PDF/PPTX/DOCX│     │ Chinese-aware│     │   512 dim    │
+└──────────────┘     └──────────────┘     └──────┬───────┘
+                                                  │
+                                                  ▼
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│  LLM (GLM-4) │◀────│   Retriever  │◀────│   ChromaDB   │
+│  Answer Gen  │     │ Filter+Rerank│     │  Vector DB   │
+└──────┬───────┘     └──────────────┘     └──────────────┘
+       │
+       ▼
+┌──────────────┐
+│  FastAPI      │
+│  REST API     │
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│  Web Frontend │
+│ HTML/CSS/JS   │
+└──────────────┘
+```
+
+### Retrieval Pipeline (4-Stage)
+
+| Stage | Description |
+|-------|-------------|
+| **Broad Retrieval** | Cosine similarity search in ChromaDB, fetching top-15 candidates |
+| **Metadata Filtering** | Regex-extracted chapter numbers + topic keywords for precise scoping |
+| **Re-ranking** | Composite scoring: vector similarity + keyword bonus + chapter matching |
+| **Context Assembly** | Top-5 chunks formatted with source annotations fed to LLM |
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Rationale |
+|-------|-----------|-----------|
+| **Embedding Model** | `BAAI/bge-small-zh-v1.5` (512-dim) | Top-performing Chinese embedding model on C-MTEB benchmark |
+| **Vector Database** | ChromaDB (cosine similarity) | Lightweight, persistent, zero-configuration |
+| **LLM** | Zhipu AI GLM-4-Flash | OpenAI-compatible API, free tier available |
+| **Backend Framework** | FastAPI + Uvicorn | Async support, auto-generated OpenAPI docs |
+| **Frontend** | Vanilla HTML/CSS/JavaScript | Zero build step, responsive design |
+| **Document Parsing** | PyPDFium2, python-pptx, Unstructured | Multi-format support with metadata extraction |
+| **Chinese NLP** | jieba (word segmentation) | Tokenization for keyword extraction |
+
+---
+
+## Project Structure
 
 ```
 EduRAG/
-├── run.py                # 启动入口（双击即可运行）
-├── start.bat             # Windows 批处理备用启动
-├── requirements.txt      # Python 依赖清单
-├── download_models.py    # 下载中文嵌入模型
-├── generate_report.py    # 生成实验报告 Word 文档
-├── src/                  # 核心源代码
-│   ├── config.py         # 全局配置（课程自动发现）
-│   ├── document_loader.py# 文档加载（PDF/PPTX/DOCX/TXT/MD）
-│   ├── text_splitter.py  # 中文语义文本分块
-│   ├── embedding.py      # BGE 中文嵌入模型
-│   ├── vector_store.py   # ChromaDB 向量存储
-│   ├── retriever.py      # 智能检索（章节过滤+重排序）
-│   ├── generator.py      # 答案生成（调用 GLM-4-Flash）
-│   ├── quiz_generator.py # 自测题生成
-│   ├── server.py         # FastAPI Web 后端
-│   └── models.py         # Pydantic 数据模型
-├── static/               # Web 前端
-│   ├── index.html        # 页面结构
-│   ├── style.css         # 样式
-│   └── app.js            # 交互逻辑
-├── data/                 # 课件存放目录（每门课一个子文件夹）
-└── models/               # 本地 AI 模型（需下载）
+├── src/
+│   ├── config.py              # Auto-discover courses, global settings
+│   ├── document_loader.py     # Multi-format loader (PDF/PPTX/DOCX/TXT/MD)
+│   ├── text_splitter.py       # Chinese semantic chunking
+│   ├── embedding.py           # BGE model wrapper (asymmetric query/doc encoding)
+│   ├── vector_store.py        # ChromaDB CRUD + multi-collection management
+│   ├── retriever.py           # 4-stage retrieval with chapter filtering
+│   ├── generator.py           # LLM answer generation with source grounding
+│   ├── quiz_generator.py      # Auto quiz generation (MCQ/TF/SAQ)
+│   ├── server.py              # FastAPI REST API endpoints
+│   └── models.py              # Pydantic request/response schemas
+├── static/                    # Frontend (SPA, no build step)
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+├── data/                      # Course materials (auto-discovered)
+├── run.py                     # Entry point (one-click launch)
+├── download_models.py         # Model download script (mirror fallback)
+└── requirements.txt
 ```
 
 ---
 
-## 技术架构
+## Quick Start
 
-```
-用户提问 → 语义向量检索 → 章节过滤 → 重排序 → LLM 生成答案
-                ↑
-    ChromaDB ← BGE嵌入模型 ← 文本分块 ← 文档加载 ← PDF/PPTX
-```
+```bash
+# 1. Setup environment
+python -m venv venv
+venv\Scripts\activate          # Windows
+pip install -r requirements.txt
 
-| 组件 | 技术选型 |
-|------|----------|
-| 嵌入模型 | BAAI/bge-small-zh-v1.5（512维） |
-| 向量数据库 | ChromaDB（余弦相似度） |
-| 大语言模型 | 智谱AI GLM-4-Flash |
-| Web 框架 | FastAPI + 原生 HTML/CSS/JS |
-| 文档解析 | PyPDFium2 + python-pptx + Unstructured |
+# 2. Download Chinese embedding model
+python download_models.py
+
+# 3. Add course materials
+#    Create a folder under data/ (e.g., data/my_course/)
+#    Place your PDF/PPTX files inside — auto-detected as a new course!
+
+# 4. Launch
+python run.py                  # Opens browser at http://127.0.0.1:8000
+```
 
 ---
 
-## API 接口
+## API Endpoints
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/courses` | 列出所有课程及知识库状态 |
-| POST | `/api/chat` | 问答（body: course + query） |
-| POST | `/api/quiz` | 生成自测题 |
-| POST | `/api/upload/{course}` | 上传课件到指定课程 |
-| POST | `/api/build/{course}` | 重建课程知识库 |
-| GET | `/docs` | Swagger 交互式 API 文档 |
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/courses` | List all courses with knowledge base status |
+| `POST` | `/api/chat` | Submit a query, receive AI answer with source citations |
+| `POST` | `/api/quiz` | Generate quiz (configurable: type, count, difficulty) |
+| `POST` | `/api/upload/{course}` | Upload a document to a specific course |
+| `POST` | `/api/build/{course}` | Rebuild knowledge base for a course |
+| `GET` | `/docs` | Interactive Swagger API documentation |
 
 ---
 
-## 添加新课程
+## Key Technical Highlights
 
-**无需改代码！** 只需：
-
-1. 在 `data/` 下新建文件夹（如 `data/操作系统/`）
-2. 把课件 PDF/PPTX 丢进去
-3. 重启服务器
-
-> 如果文件夹是英文想显示中文名，在 `src/config.py` 的 `COURSE_DISPLAY_NAMES` 里加一行映射。
+- **Asymmetric Embedding**: Queries are encoded with BGE instruction prefix, documents are encoded plain — a proven strategy for improving retrieval relevance
+- **Chinese-Aware Chunking**: Separator priority — paragraph → newline → `。` → `！` → `？` → `；` → `，` — ensures semantic completeness of each chunk
+- **Course Isolation**: Each course gets its own ChromaDB collection, preventing cross-contamination in multi-course deployments
+- **Metadata-Enriched Retrieval**: Chapter numbers extracted from filenames and topic keywords from queries enable precise filtering before the LLM call
+- **Graceful Degradation**: Falls back to English embedding model if Chinese model is unavailable; ModelScope mirror for model downloads where HuggingFace is inaccessible
